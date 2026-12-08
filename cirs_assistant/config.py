@@ -11,6 +11,14 @@ load_dotenv(ROOT / ".env")
 # --- Data locations -------------------------------------------------------
 RAW_DIR = Path(os.getenv("CIRS_RAW_DIR", ROOT / "data" / "raw"))
 INDEX_DIR = Path(os.getenv("CIRS_INDEX_DIR", ROOT / "data" / "index"))
+# Reports submitted at runtime (POST /api/reports). Separate from the original data.
+SUBMISSIONS_DIR = Path(os.getenv("CIRS_SUBMISSIONS_DIR", ROOT / "data" / "submissions"))
+
+# --- HTTP API -------------------------------------------------------------
+APP_VERSION = "0.2.0"
+# If set, DELETE /api/reports/{id} (retracting a submitted report) requires
+# "Authorization: Bearer <API_TOKEN>". Chat and submission stay open, like the CIRS form.
+API_TOKEN = os.getenv("API_TOKEN", "")
 
 REPORTS_CSV = RAW_DIR / "CIRS_Meldungen_synthetic.csv"
 # Short, stable document keys -> file name. The key is what appears in citations.

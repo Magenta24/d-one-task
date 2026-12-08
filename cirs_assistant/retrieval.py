@@ -30,17 +30,54 @@ def embed_query(text: str) -> np.ndarray:
 
 
 class Index:
-    """Loads the index files once and answers searches."""
+    """Loads the index files once and answers searches.
 
-    def __init__(self):
+    Reports = original reports (read-only index files) + reports submitted at runtime
+    (SubmissionStore, kept in a separate directory). The original files are never written.
+    """
+
+    def __init__(self, submissions=None):
         d = config.INDEX_DIR
         if not (d / "reports.parquet").exists():
             raise FileNotFoundError(
                 f"No index in {d}. Run: python -m cirs_assistant.cli ingest")
-        self.reports = pd.read_parquet(d / "reports.parquet")
-        self.report_vecs = np.load(d / "reports.npy")
+        self._original = pd.read_parquet(d / "reports.parquet")
+        self._original_vecs = np.load(d / "reports.npy")
+        self.original_ids = set(int(i) for i in self._original["id"])
         self.guidance = pd.read_parquet(d / "guidance.parquet")
         self.guidance_vecs = np.load(d / "guidance.npy")
+        if submissions is None:
+            from .submissions import SubmissionStore
+            submissions = SubmissionStore()
+        self.submissions = submissions
+        self._refresh()
+
+    # --- original + submitted reports, swapped atomically as one tuple ----------
+    def _refresh(self):
+        sub = self.submissions
+        if len(sub.df):
+            df = pd.concat([self._original, sub.df.astype({"id": int})], ignore_index=True)
+            vecs = np.vstack([self._original_vecs, sub.vecs])
+        else:
+            df, vecs = self._original, self._original_vecs
+        self._state = (df, vecs)
+
+    @property
+    def reports(self) -> pd.DataFrame:
+        return self._state[0]
+
+    def add_report(self, **fields) -> int:
+        new_id = self.submissions.add(**fields)
+        self._refresh()
+        return new_id
+
+    def delete_report(self, report_id: int) -> bool:
+        """Delete a *submitted* report. Original reports can't be deleted."""
+        if report_id in self.original_ids:
+            raise PermissionError("original reports are read-only")
+        deleted = self.submissions.delete(report_id)
+        self._refresh()
+        return deleted
 
     @staticmethod
     def _top_k(vecs: np.ndarray, query_vec: np.ndarray, mask: np.ndarray, k: int):
@@ -51,7 +88,7 @@ class Index:
 
     def search_reports(self, query: str, k: int = 8, severity: str | None = None,
                        year_from: int | None = None, year_to: int | None = None):
-        df = self.reports
+        df, report_vecs = self._state  # one consistent snapshot
         mask = np.ones(len(df), dtype=bool)
         if severity:
             mask &= (df["severity"] == severity).to_numpy()
@@ -59,7 +96,7 @@ class Index:
             mask &= (df["year"] >= year_from).fillna(False).to_numpy()
         if year_to:
             mask &= (df["year"] <= year_to).fillna(False).to_numpy()
-        hits = self._top_k(self.report_vecs, embed_query(query), mask, k)
+        hits = self._top_k(report_vecs, embed_query(query), mask, k)
         return [(df.iloc[i], s) for i, s in hits]
 
     def search_guidance(self, query: str, k: int = 5, doc: str | None = None):
@@ -71,4 +108,5 @@ class Index:
         return [(df.iloc[i], s) for i, s in hits]
 
     def get_report(self, report_id: int) -> pd.DataFrame:
-        return self.reports[self.reports["id"] == report_id]
+        df = self.reports
+        return df[df["id"] == report_id]

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CIRS Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <aside>
+    <h2>Example questions</h2>
+    <div id="examples"></div>
+    <button id="new-conv" class="primary">New conversation</button>
+    <p class="hint">API docs: <a href="/docs">/docs</a></p>
+  </aside>
+  <main>
+    <header>
+      <h1>CIRS Assistant</h1>
+      <p>Analyse critical-incident reports with ICPS and WHO medication-safety guidance.
+         Questions in German or English. Every statement should cite its source.</p>
+    </header>
+    <div id="chat"></div>
+    <form id="ask">
+      <textarea id="question" rows="2" placeholder="Ask a question or paste a new incident report…" required></textarea>
+      <button type="submit" class="primary">Send</button>
+    </form>
+  </main>
+  <script src="/static/vendor/marked.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
